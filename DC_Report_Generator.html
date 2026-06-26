@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DC Report Generator</title>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.47.0/dist/tabler-icons.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --bg-primary:#ffffff;--bg-secondary:#f5f4f1;--bg-tertiary:#ebeae6;
+  --text-primary:#1a1a18;--text-secondary:#6b6a65;
+  --border-tertiary:rgba(0,0,0,0.08);--border-secondary:rgba(0,0,0,0.15);
+  --radius-md:8px;--radius-lg:12px;
+}
+@media (prefers-color-scheme: dark){
+  :root{
+    --bg-primary:#1a1a18;--bg-secondary:#26241f;--bg-tertiary:#332f28;
+    --text-primary:#f5f4f1;--text-secondary:#a8a69f;
+    --border-tertiary:rgba(255,255,255,0.1);--border-secondary:rgba(255,255,255,0.18);
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{background:var(--bg-tertiary);}
+body{font-family:'Sarabun',sans-serif;font-size:14px;color:var(--text-primary);min-height:100vh;}
+.sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);}
+@keyframes spin{to{transform:rotate(360deg);}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+.shell{max-width:1200px;margin:0 auto;background:var(--bg-primary);min-height:100vh;}
+.topbar{position:sticky;top:0;z-index:100;background:var(--bg-primary);border-bottom:0.5px solid var(--border-tertiary);padding:14px 24px;display:flex;align-items:center;gap:12px;}
+.topbar-icon{width:34px;height:34px;border-radius:var(--radius-md);background:#E1F5EE;display:flex;align-items:center;justify-content:center;}
+.topbar-title{font-size:13.5px;font-weight:500;color:var(--text-primary);letter-spacing:.1px;}
+.topbar-sub{font-size:11px;color:var(--text-secondary);}
+
+.page{padding:24px;}
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:18px;}
+@media (max-width:600px){.upload-grid{grid-template-columns:1fr;}}
+.ucard{background:var(--bg-primary);border:1px dashed var(--border-secondary);border-radius:var(--radius-lg);cursor:pointer;transition:all .2s ease;}
+.ucard:hover{border-color:#1D9E75;background:#E1F5EE;transform:translateY(-1px);}
+.ucard.ok{border-style:solid;border-color:#5DCAA5;background:var(--bg-primary);}
+.ucard-inner{display:flex;align-items:center;gap:14px;padding:16px 18px;}
+.ucard-icon{width:42px;height:42px;border-radius:var(--radius-md);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:19px;}
+
+.badge{display:inline-flex;align-items:center;padding:3px 10px;border-radius:20px;font-size:10.5px;font-weight:500;margin:2px;letter-spacing:.1px;}
+.tag-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;}
+.tag-label{font-size:11px;color:var(--text-secondary);font-weight:500;margin-right:2px;}
+
+.debug-summary{display:none;padding:10px 14px;background:#FAEEDA;border-radius:var(--radius-md);margin-bottom:14px;font-size:11.5px;color:#633806;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;}
+.debug-summary:hover{background:#F5E5C7;}
+.debug-summary-text{display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
+.debug-toggle-icon{transition:transform .2s;font-size:13px;flex-shrink:0;}
+.debug-toggle-icon.open{transform:rotate(180deg);}
+.debug-detail{display:none;padding:12px 14px;background:#FAEEDA;border-radius:0 0 var(--radius-md) var(--radius-md);margin-top:-14px;margin-bottom:14px;font-size:10.5px;color:#633806;line-height:1.8;max-height:220px;overflow-y:auto;border-top:1px dashed #EF9F27;}
+
+.ctrl-row{display:flex;align-items:center;gap:12px;padding:14px 18px;background:var(--bg-secondary);border-radius:var(--radius-lg);margin-bottom:18px;flex-wrap:wrap;}
+input[type=date]{font-size:12.5px;padding:6px 10px;border-radius:var(--radius-md);border:0.5px solid var(--border-secondary);background:var(--bg-primary);color:var(--text-primary);}
+.pill{font-size:11px;padding:4px 12px;border-radius:20px;font-weight:500;}
+.gen-btn{display:flex;align-items:center;gap:7px;font-size:13px;padding:9px 22px;background:#1D9E75;color:#fff;border:none;border-radius:var(--radius-md);cursor:pointer;opacity:.4;transition:all .2s;font-weight:500;}
+.gen-btn:not(:disabled):hover{background:#0F6E56;transform:translateY(-1px);}
+
+.prog-bar{display:none;padding:14px 18px;background:var(--bg-secondary);border-radius:var(--radius-lg);}
+.spinner{width:14px;height:14px;border:2px solid #1D9E75;border-top-color:transparent;border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0;}
+
+.tab-strip{display:flex;gap:3px;background:var(--bg-secondary);border-radius:var(--radius-lg);padding:4px;flex-wrap:wrap;}
+.tab{font-size:12.5px;padding:7px 16px;border-radius:var(--radius-md);border:none;cursor:pointer;background:transparent;color:var(--text-secondary);transition:all .18s;display:flex;align-items:center;gap:6px;font-weight:500;}
+.tab.on{background:var(--bg-primary);color:var(--text-primary);box-shadow:0 1px 4px rgba(0,0,0,.08);}
+.tab:not(.on):hover{color:var(--text-primary);}
+
+.action-btn{display:flex;align-items:center;gap:6px;font-size:12.5px;padding:7px 16px;border-radius:var(--radius-md);cursor:pointer;font-weight:500;transition:all .15s;}
+.action-btn.primary{background:#1D9E75;color:#fff;border:none;}
+.action-btn.primary:hover{background:#0F6E56;}
+.action-btn.ghost{background:transparent;border:1px solid var(--border-secondary);color:var(--text-secondary);}
+.action-btn.ghost:hover{background:var(--bg-secondary);color:var(--text-primary);}
+
+.report-title{font-size:15px;font-weight:600;color:var(--text-primary);margin-bottom:14px;letter-spacing:.1px;line-height:1.5;}
+.report-title .accent{color:#0F6E56;}
+
+.chips{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px;}
+@media (max-width:600px){.chips{grid-template-columns:repeat(2,1fr);}}
+.chip{padding:14px 16px;border-radius:var(--radius-lg);}
+.chip-label{font-size:10.5px;font-weight:500;margin-bottom:5px;letter-spacing:.2px;text-transform:uppercase;opacity:.85;}
+.chip-val{font-size:23px;font-weight:500;line-height:1.1;letter-spacing:-.3px;}
+.chip-unit{font-size:10.5px;opacity:.65;margin-top:2px;font-weight:500;}
+
+.range-card{padding:12px 16px;background:var(--bg-secondary);border-radius:var(--radius-md);margin-bottom:14px;font-size:11.5px;color:var(--text-secondary);line-height:1.7;}
+.range-summary{display:flex;align-items:center;justify-content:space-between;gap:10px;cursor:pointer;}
+.range-detail{display:none;margin-top:8px;padding-top:8px;border-top:0.5px solid var(--border-tertiary);}
+
+#rpt-wrap{overflow-x:auto;border-radius:var(--radius-lg);background:var(--bg-primary);border:0.5px solid var(--border-tertiary);}
+#rpt-table{border-collapse:separate;border-spacing:0;font-size:12.5px;width:max-content;min-width:100%;}
+#rpt-table th{border-bottom:1.5px solid var(--border-secondary);}
+#rpt-table td{border-bottom:0.5px solid var(--border-tertiary);}
+#rpt-table th,#rpt-table td{vertical-align:middle;white-space:nowrap;}
+#rpt-table thead th{position:sticky;top:0;z-index:5;}
+#rpt-table tbody tr:last-child td{border-bottom:1px solid var(--border-secondary);}
+
+.col-dc{min-width:148px;max-width:220px;padding:9px 16px;text-align:left;font-size:12.5px;font-weight:500;background:var(--bg-primary);letter-spacing:.1px;}
+.col-day{padding:8px 10px;text-align:center;font-size:12.5px;font-weight:400;}
+.col-sum{padding:8px 12px;text-align:center;font-size:12.5px;font-weight:500;}
+.col-grand{padding:8px 12px;text-align:center;font-size:12.5px;font-weight:500;}
+
+tbody tr{transition:background .12s;}
+tbody tr:hover td.col-day,tbody tr:hover td.col-dc{background:var(--bg-secondary)!important;}
+
+.footer-note{padding:24px;text-align:center;font-size:11px;color:var(--text-secondary);}
+</style>
+</head>
+<body>
+<div class="shell">
+<h1 class="sr-only">DC Report Generator — สรุปสินค้าตกค้างที่ DC ปลายทาง</h1>
+
+<div class="topbar">
+  <div class="topbar-icon"><i class="ti ti-chart-bar" style="font-size:18px;color:#0F6E56;" aria-hidden="true"></i></div>
+  <div>
+    <div class="topbar-title">DC Report Generator</div>
+    <div class="topbar-sub">สรุปสินค้าตกค้างที่ DC ปลายทาง · 1 แถว = 1 บิล · แกน X = วันที่บิล</div>
+  </div>
+</div>
+
+<div class="page">
+<div id="upload-section">
+
+  <div class="tag-row"><span class="tag-label">รายงานหลัก:</span><span id="badge-main-wrap"></span></div>
+  <div class="tag-row" style="margin-top:0;margin-bottom:18px;"><span class="tag-label">CLEAR เสียหาย/ขาด:</span><span id="badge-dmg-wrap"></span></div>
+
+  <div class="upload-grid">
+    <div class="ucard" id="card-pending" onclick="triggerUp('pending')">
+      <input type="file" id="fp" accept=".xlsx,.xls" style="display:none" onchange="loadFile(event,'pending')">
+      <div class="ucard-inner">
+        <div class="ucard-icon" style="background:#E6F1FB;"><i class="ti ti-file-spreadsheet" style="color:#185FA5;" aria-hidden="true"></i></div>
+        <div>
+          <div style="font-size:12.5px;font-weight:500;" id="lbl-pending">บิลคงค้าง</div>
+          <div style="font-size:11px;color:var(--text-secondary);" id="sub-pending">NIMEX016364.xls</div>
+          <div id="st-pending" style="font-size:10.5px;color:var(--text-secondary);margin-top:3px;">คลิกเพื่ออัปโหลด</div>
+        </div>
+      </div>
+    </div>
+    <div class="ucard" id="card-clear" onclick="triggerUp('clear')">
+      <input type="file" id="fc" accept=".xlsx,.xls" style="display:none" onchange="loadFile(event,'clear')">
+      <div class="ucard-inner">
+        <div class="ucard-icon" style="background:#EEEDFE;"><i class="ti ti-file-check" style="color:#534AB7;" aria-hidden="true"></i></div>
+        <div>
+          <div style="font-size:12.5px;font-weight:500;" id="lbl-clear">บิลเคลียร์</div>
+          <div style="font-size:11px;color:var(--text-secondary);" id="sub-clear">NIMEX016371.xls</div>
+          <div id="st-clear" style="font-size:10.5px;color:var(--text-secondary);margin-top:3px;">คลิกเพื่ออัปโหลด</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="debug-summary" class="debug-summary" onclick="toggleDebugDetail()">
+    <div class="debug-summary-text" id="debug-summary-text"></div>
+    <i class="ti ti-chevron-down debug-toggle-icon" id="debug-toggle-icon" aria-hidden="true"></i>
+  </div>
+  <div id="debug-detail" class="debug-detail"></div>
+
+  <div class="ctrl-row">
+    <i class="ti ti-calendar" style="font-size:15px;color:var(--text-secondary);" aria-hidden="true"></i>
+    <label style="font-size:12.5px;color:var(--text-secondary);font-weight:500;">วันที่รายงาน</label>
+    <input type="date" id="rdate">
+    <span id="end-lbl" class="pill" style="background:#FAEEDA;color:#633806;">แสดงถึงวันที่บิล —</span>
+    <button id="btn-gen" class="gen-btn" onclick="generate()" disabled style="margin-left:auto;">
+      <i class="ti ti-report-analytics" aria-hidden="true"></i> สร้างรายงาน
+    </button>
+  </div>
+
+  <div class="prog-bar" id="prog">
+    <div style="display:flex;align-items:center;gap:9px;margin-bottom:8px;">
+      <div class="spinner"></div>
+      <span id="pmsg" style="font-size:12.5px;color:var(--text-secondary);font-weight:500;"></span>
+    </div>
+    <div style="height:4px;background:var(--border-tertiary);border-radius:4px;overflow:hidden;">
+      <div id="pbar" style="height:100%;background:#1D9E75;width:0%;transition:width .3s;"></div>
+    </div>
+  </div>
+</div>
+
+<div id="report-section" style="display:none;animation:fadeIn .35s ease;">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px;">
+    <div class="tab-strip">
+      <button class="tab on" id="t-gen"  onclick="switchTab('gen')"><i class="ti ti-package" aria-hidden="true"></i> สินค้าทั่วไป</button>
+      <button class="tab"    id="t-cold" onclick="switchTab('cold')"><i class="ti ti-snowflake" aria-hidden="true"></i> Coldchain</button>
+      <button class="tab"    id="t-dmg"  onclick="switchTab('dmg')"><i class="ti ti-alert-triangle" aria-hidden="true"></i> CLEAR เสียหาย/ขาด</button>
+    </div>
+    <div style="display:flex;gap:8px;">
+      <button onclick="dlExcel()" class="action-btn primary"><i class="ti ti-download" aria-hidden="true"></i> Excel</button>
+      <button onclick="resetApp()" class="action-btn ghost"><i class="ti ti-refresh" aria-hidden="true"></i> เริ่มใหม่</button>
+    </div>
+  </div>
+
+  <div class="report-title" id="report-title"></div>
+
+  <div id="chips" class="chips"></div>
+
+  <div class="range-card">
+    <div class="range-summary" onclick="toggleRangeDetail()">
+      <span id="range-summary-text"></span>
+      <i class="ti ti-chevron-down debug-toggle-icon" id="range-toggle-icon" aria-hidden="true"></i>
+    </div>
+    <div class="range-detail" id="range-detail"></div>
+  </div>
+
+  <div id="rpt-wrap">
+    <table id="rpt-table">
+      <thead id="thead"></thead>
+      <tbody id="tbody"></tbody>
+      <tfoot id="tfoot"></tfoot>
+    </table>
+  </div>
+</div>
+</div>
+
+<div class="footer-note">DC Report Generator · ทำงานทั้งหมดในเบราว์เซอร์ ไม่มีการส่งข้อมูลออกไปที่เซิร์ฟเวอร์ใดๆ</div>
+</div>
+
+<script>
+const MAIN_PREFIXES=['031','05101031','05102031','05103031','CLEAR 02','CLEAR_04','CLEAR_05','CLEAR_06','CLEAR_07'];
+const DMG_PREFIXES=['CLEAR 02','CLEAR_04','CLEAR_07'];
+const TH_MO=['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+const EN_MO=['January','February','March','April','May','June','July','August','September','October','November','December'];
+
+const S={pending:null,clear:null,pivot:null};
+document.getElementById('rdate').value=new Date().toISOString().slice(0,10);
+
+const P={
+  teal50:'#E1F5EE', teal100:'#9FE1CB', teal400:'#1D9E75', teal600:'#0F6E56', teal800:'#085041',
+  green50:'#EAF3DE', green100:'#C0DD97', green200:'#97C459', green600:'#3B6D11', green800:'#27500A',
+  blue50:'#E6F1FB', blue100:'#B5D4F4', blue200:'#85B7EB', blue600:'#185FA5', blue800:'#0C447C',
+  amber50:'#FAEEDA', amber400:'#EF9F27', amber600:'#854F0B', amber800:'#633806',
+  red50:'#FCEBEB', red100:'#F7C1C1', red200:'#F09595', red600:'#A32D2D', red800:'#791F1F',
+  purple50:'#EEEDFE', purple600:'#534AB7', purple800:'#3C3489',
+  gray50:'#F1EFE8', gray400:'#888780', gray800:'#444441',
+};
+
+function fmtTH(d){const p=d.split('-');return `${+p[2]} ${TH_MO[+p[1]-1]}`;}
+function fmtFullTH(d){const p=d.split('-');return `${+p[2]} ${TH_MO[+p[1]-1]} ${+p[0]+543}`;}
+function fmtDM(d){const p=d.split('-');return `${+p[2]}`;}
+function fmtEnFull(dt){return `${dt.getDate()} ${EN_MO[dt.getMonth()]} ${dt.getFullYear()}`;}
+
+function updateEndLabel(){
+  const rd=document.getElementById('rdate').value; if(!rd) return;
+  const d=new Date(rd); d.setDate(d.getDate()-1);
+  document.getElementById('end-lbl').textContent=`แสดงถึงวันที่บิล ${fmtFullTH(dk(d))}`;
+  if(S.pending&&S.clear) showDebug();
+}
+document.getElementById('rdate').addEventListener('change',updateEndLabel);
+updateEndLabel();
+
+function matchSt(v,pfx){const s=String(v||'').trim();return pfx.some(p=>s.startsWith(p));}
+
+function renderBadges(){
+  const cs=['#0C447C','#085041','#3C3489','#791F1F','#633806','#534AB7','#0C447C','#27500A','#26215C','#0c4a6e'];
+  const bgs=['#E6F1FB','#E1F5EE','#EEEDFE','#FCEBEB','#FAEEDA','#EEEDFE','#E6F1FB','#EAF3DE','#EEEDFE','#E0F2FE'];
+  document.getElementById('badge-main-wrap').innerHTML=
+    MAIN_PREFIXES.map((s,i)=>`<span class="badge" style="background:${bgs[i%bgs.length]};color:${cs[i%cs.length]};">${s}</span>`).join('');
+  document.getElementById('badge-dmg-wrap').innerHTML=
+    DMG_PREFIXES.map(s=>`<span class="badge" style="background:${P.red50};color:${P.red600};">${s}</span>`).join('');
+}
+renderBadges();
+
+function triggerUp(t){document.getElementById(t==='pending'?'fp':'fc').click();}
+
+function parseDate(v){
+  if(!v) return null;
+  const p=String(v).trim().split('/'); if(p.length!==3) return null;
+  let[d,m,y]=[+p[0],+p[1],+p[2]]; if(y>2500) y-=543;
+  const dt=new Date(y,m-1,d); return isNaN(dt.getTime())?null:dt;
+}
+function dk(dt){return `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;}
+function parseDC(v){if(!v)return[null,''];const m=String(v).match(/^(\d+)\s+(.+)$/);return m?[+m[1],m[2].trim()]:[null,String(v).trim()];}
+
+function loadFile(e,t){
+  const file=e.target.files[0]; if(!file) return;
+  const r=new FileReader();
+  r.onload=ev=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(ev.target.result),{type:'array'});
+      const ws=wb.Sheets[wb.SheetNames[0]];
+      const raw=XLSX.utils.sheet_to_json(ws,{header:1,defval:''});
+      let hdr=-1;
+      for(let i=0;i<Math.min(15,raw.length);i++){if(raw[i].some(v=>String(v).includes('เลขที่บิล'))){hdr=i;break;}}
+      if(hdr<0){alert('ไม่พบ header ในไฟล์ (ต้องมีคอลัมน์ "เลขที่บิล")');return;}
+      const cols=raw[hdr].map(String);
+      const rows=raw.slice(hdr+1).filter(r=>r.some(v=>v!=='')).map(r=>{const o={};cols.forEach((c,i)=>o[c]=r[i]);return o;});
+      S[t]=rows;
+      document.getElementById('card-'+t).classList.add('ok');
+      document.getElementById('st-'+t).textContent=`✓ ${rows.length.toLocaleString()} รายการ`;
+      document.getElementById('st-'+t).style.color=P.teal600;
+      document.getElementById('lbl-'+t).textContent=file.name;
+      document.getElementById('sub-'+t).textContent=(t==='pending'?'บิลคงค้าง':'บิลเคลียร์')+` · ${(file.size/1024).toFixed(0)} KB`;
+      if(S.pending&&S.clear){const b=document.getElementById('btn-gen');b.disabled=false;b.style.opacity='1';showDebug();}
+    }catch(err){alert('ผิดพลาด: '+err.message);}
+  };
+  r.readAsArrayBuffer(file);
+}
+
+function getRange(){
+  const rd=document.getElementById('rdate').value;
+  const rDate=rd?new Date(rd):new Date();
+  const start=new Date(rDate.getFullYear(),4,26);
+  const end=new Date(rDate); end.setDate(end.getDate()-1);
+  return{rDate,start,end};
+}
+
+let debugOpen=false;
+function toggleDebugDetail(){
+  debugOpen=!debugOpen;
+  document.getElementById('debug-detail').style.display=debugOpen?'block':'none';
+  document.getElementById('debug-toggle-icon').classList.toggle('open',debugOpen);
+}
+
+function showDebug(){
+  if(!S.pending||!S.clear) return;
+  const{start,end}=getRange();
+  const inR=(rows,pfx)=>rows.filter(r=>{const dt=parseDate(r['วันที่บิล']);return matchSt(r['สถานะบิล'],pfx)&&dt&&dt>=start&&dt<=end;});
+  const mainAll=inR([...S.pending,...S.clear],MAIN_PREFIXES).length;
+  const dmgRows=inR(S.clear,DMG_PREFIXES).length;
+  const pSt=[...new Set(S.pending.map(r=>String(r['สถานะบิล']||'').trim()))].sort();
+  const cSt=[...new Set(S.clear.map(r=>String(r['สถานะบิล']||'').trim()))].sort();
+
+  const el=document.getElementById('debug-summary');
+  el.style.display='flex';
+  document.getElementById('debug-summary-text').innerHTML=
+    `<b>รายงานหลัก (รวม 2 ไฟล์): ${mainAll.toLocaleString()} บิล</b> &nbsp;·&nbsp; <b>CLEAR เสียหาย/ขาด: ${dmgRows.toLocaleString()} บิล</b> &nbsp;<span style="opacity:.7;">— ดูรายละเอียดสถานะ</span>`;
+
+  document.getElementById('debug-detail').innerHTML=`
+    <div style="margin-bottom:8px;"><b>บิลคงค้าง:</b> ${pSt.map(s=>`<span style="color:${matchSt(s,MAIN_PREFIXES)?P.teal600:'#aaa'};">${matchSt(s,MAIN_PREFIXES)?'✓':'✗'} ${s}</span>`).join(' &nbsp;')}</div>
+    <div><b>บิลเคลียร์:</b> ${cSt.map(s=>{const m=matchSt(s,MAIN_PREFIXES),d=matchSt(s,DMG_PREFIXES);return `<span style="color:${d?P.red600:m?P.teal600:'#aaa'};">${m||d?'✓':'✗'} ${s}${d?'[dmg]':''}</span>`;}).join(' &nbsp;')}</div>`;
+}
+
+function daysRange(s,e){const a=[];const c=new Date(s);while(c<=e){a.push(dk(new Date(c)));c.setDate(c.getDate()+1);}return a;}
+function sumDays(days,dates){return dates.reduce((s,d)=>s+(days[d]||0),0);}
+
+function buildPivot(rowsArr,typeMatch,prefixes,start,end){
+  const pv={};
+  rowsArr.forEach(rows=>{
+    rows.filter(r=>{
+      const pt=String(r['ประเภทบิล']||'').toLowerCase();
+      const typOk=typeMatch==='any'?true:typeMatch==='cold'?(pt.includes('cold')||pt.includes('เย็น')):pt.includes('ทั่วไป');
+      const stOk=matchSt(r['สถานะบิล'],prefixes);
+      const dt=parseDate(r['วันที่บิล']);
+      return typOk&&stOk&&dt&&dt>=start&&dt<=end;
+    }).forEach(r=>{
+      const[id,name]=parseDC(r['DC ปลายทาง']); if(!name) return;
+      const key=`${id||0}|${name}`;
+      const d=dk(parseDate(r['วันที่บิล']));
+      if(!pv[key]) pv[key]={name,days:{}};
+      pv[key].days[d]=(pv[key].days[d]||0)+1;
+    });
+  });
+  return pv;
+}
+function activeDates(pv,all){const s=new Set(Object.values(pv).flatMap(v=>Object.keys(v.days)));return all.filter(d=>s.has(d));}
+
+function generate(){
+  const{rDate,start,end}=getRange();
+  document.getElementById('prog').style.display='block';
+  document.getElementById('btn-gen').disabled=true; document.getElementById('btn-gen').style.opacity='.5';
+  const setP=(p,m)=>{document.getElementById('pbar').style.width=p+'%';document.getElementById('pmsg').textContent=m;};
+  setTimeout(()=>setP(15,'ประมวลผลสินค้าทั่วไป (รวม 2 ไฟล์)...'),30);
+  setTimeout(()=>{
+    const all=daysRange(start,end);
+    const pvGen =buildPivot([S.pending,S.clear],'gen', MAIN_PREFIXES,start,end);
+    const pvCold=buildPivot([S.pending,S.clear],'cold',MAIN_PREFIXES,start,end);
+    setP(60,'ประมวลผล CLEAR เสียหาย/ขาด...');
+    setTimeout(()=>{
+      const dmgCold=buildPivot([S.clear],'cold',DMG_PREFIXES,start,end);
+      const dmgGen =buildPivot([S.clear],'gen', DMG_PREFIXES,start,end);
+      const genD=activeDates(pvGen,all), coldD=activeDates(pvCold,all);
+      const genMay=genD.filter(d=>d.slice(5,7)==='05'), genJun=genD.filter(d=>d.slice(5,7)==='06');
+      const coldMay=coldD.filter(d=>d.slice(5,7)==='05'), coldJun=coldD.filter(d=>d.slice(5,7)==='06');
+      setP(85,'สร้างตาราง...');
+      setTimeout(()=>{
+        S.pivot={pvGen,pvCold,dmgCold,dmgGen,genD,coldD,genMay,genJun,coldMay,coldJun,all,rDate,start,end};
+        setP(100,'เสร็จสิ้น');
+        setTimeout(()=>{
+          document.getElementById('prog').style.display='none';
+          document.getElementById('upload-section').style.display='none';
+          document.getElementById('report-section').style.display='block';
+          switchTab('gen');
+        },300);
+      },80);
+    },80);
+  },60);
+}
+
+let curTab='gen';
+function switchTab(t){
+  curTab=t;
+  ['gen','cold','dmg'].forEach(id=>{const b=document.getElementById('t-'+id);b.className='tab'+(id===t?' on':'');});
+  if(t==='dmg') renderDamage(); else renderMain(t);
+}
+
+let rangeOpen=false;
+function toggleRangeDetail(){
+  rangeOpen=!rangeOpen;
+  document.getElementById('range-detail').style.display=rangeOpen?'block':'none';
+  document.getElementById('range-toggle-icon').classList.toggle('open',rangeOpen);
+}
+
+const TH=(txt,cs,rs,bg,tc,wrap=false,fs=11.5)=>
+  `<th colspan="${cs}" rowspan="${rs}" style="background:${bg};color:${tc};font-weight:500;font-size:${fs}px;padding:9px 12px;text-align:center;white-space:${wrap?'normal':'nowrap'};vertical-align:middle;letter-spacing:.1px;">${txt}</th>`;
+const TD=(v,bg,tc,bold,cls='col-day')=>{
+  const val=v&&v!==0?v.toLocaleString():'';
+  return `<td class="${cls}" style="background:${bg||''};color:${tc||'var(--text-primary)'};font-weight:${bold?500:400};">${val}</td>`;
+};
+const FD=(v,bg,tc,bold)=>
+  `<td style="background:${bg||'var(--bg-secondary)'};color:${tc||'var(--text-primary)'};font-weight:${bold?600:400};text-align:center;padding:9px 12px;white-space:nowrap;font-size:12.5px;border-top:1px solid var(--border-secondary);">${v||v===0?v.toLocaleString():''}</td>`;
+
+function renderChips(cards){
+  document.getElementById('chips').innerHTML=cards.map(c=>`
+    <div class="chip" style="background:${c.bg};">
+      <div class="chip-label" style="color:${c.c};">${c.l}</div>
+      <div class="chip-val" style="color:${c.c};">${typeof c.v==='number'?c.v.toLocaleString():c.v}</div>
+      <div class="chip-unit" style="color:${c.c};">${c.u}</div>
+    </div>`).join('');
+}
+
+function renderMain(type){
+  const{pvGen,pvCold,genD,coldD,genMay,genJun,coldMay,coldJun,rDate}=S.pivot;
+  const[pv,dates,mayD,junD]=type==='gen'?[pvGen,genD,genMay,genJun]:[pvCold,coldD,coldMay,coldJun];
+  const rows=Object.values(pv).map(v=>({name:v.name,days:v.days}));
+  rows.forEach(r=>{r.smMay=sumDays(r.days,mayD);r.smJun=sumDays(r.days,junD);r.total=r.smMay+r.smJun;});
+  rows.sort((a,b)=>b.total-a.total);
+  const active=rows.filter(r=>r.total>0);
+  const grand=active.reduce((s,r)=>s+r.total,0);
+  const [hdrBg,hdrT,subBg,subT,sumBg,sumT,gBg,gT]=type==='gen'
+    ?[P.teal600,'#fff',P.teal50,P.teal800,P.teal100,P.teal800,P.teal50,P.teal800]
+    :[P.blue600,'#fff',P.blue50,P.blue800,P.blue100,P.blue800,P.blue50,P.blue800];
+  const junBg=type==='gen'?P.green50:P.blue50;
+  const junT=type==='gen'?P.green800:P.blue800;
+  const junSumBg=type==='gen'?P.green100:'#BAE6FD';
+  const junHdrBg=type==='gen'?P.green600:P.blue600;
+
+  const titleType = type==='gen' ? 'สินค้าทั่วไป' : 'สินค้า Cold Chain';
+  document.getElementById('report-title').innerHTML=
+    `<span class="accent">${titleType}</span> : สรุปจำนวนบิลสถานะบิลคงค้างที่ DC ปลายทาง แยกตาม DC ปลายทาง วันที่ ${fmtEnFull(rDate)}`;
+
+  renderChips([
+    {l:'DC ทั้งหมด',v:active.length,u:'แห่ง',c:P.teal800,bg:P.teal50},
+    {l:'รวม May',v:active.reduce((s,r)=>s+r.smMay,0),u:'บิล',c:P.blue800,bg:P.blue50},
+    {l:'รวม Jun',v:active.reduce((s,r)=>s+r.smJun,0),u:'บิล',c:P.green800,bg:P.green50},
+    {l:'รวมทั้งหมด',v:grand,u:'บิล',c:P.red800,bg:P.red50},
+  ]);
+
+  document.getElementById('range-summary-text').innerHTML=
+    `<b>${titleType}</b> · รวมทั้ง 2 ไฟล์ · วันที่บิล · ${dates.length} วันที่มีข้อมูล`;
+  document.getElementById('range-detail').innerHTML=
+    `วันที่มีข้อมูล: ${dates.map(fmtTH).join(', ')}`;
+  document.getElementById('range-detail').style.display=rangeOpen?'block':'none';
+
+  const nM=mayD.length,nJ=junD.length;
+  let ht=`<tr>
+    ${TH('DC ปลายทาง',1,2,'#1e293b','#f8fafc')}
+    ${nM>0?TH('May',nM+1,1,hdrBg,hdrT):''}
+    ${nJ>0?TH('Jun',nJ+1,1,junHdrBg,'#fff'):''}
+    ${TH('รวม<br>ทั้งหมด',1,2,gBg,gT,true)}
+  </tr><tr>`;
+  mayD.forEach(d=>ht+=TH(+d.slice(8),1,1,subBg,subT));
+  if(nM>0) ht+=TH('รวม',1,1,sumBg,sumT);
+  junD.forEach(d=>ht+=TH(+d.slice(8),1,1,junBg,junT));
+  if(nJ>0) ht+=TH('รวม',1,1,junSumBg,junT);
+  ht+='</tr>';
+  document.getElementById('thead').innerHTML=ht;
+
+  let bt='';
+  active.forEach(r=>{
+    bt+=`<tr><td class="col-dc">${r.name}</td>`;
+    mayD.forEach(d=>bt+=TD(r.days[d]||0,'',P.gray800,false));
+    if(nM>0) bt+=TD(r.smMay,sumBg,sumT,true,'col-sum');
+    junD.forEach(d=>bt+=TD(r.days[d]||0,'',P.gray800,false));
+    if(nJ>0) bt+=TD(r.smJun,junSumBg,junT,true,'col-sum');
+    bt+=TD(r.total,gBg,gT,true,'col-grand')+'</tr>';
+  });
+  document.getElementById('tbody').innerHTML=bt;
+
+  const colT={};
+  active.forEach(r=>dates.forEach(d=>{colT[d]=(colT[d]||0)+(r.days[d]||0);}));
+  const totM=mayD.reduce((s,d)=>s+(colT[d]||0),0);
+  const totJ=junD.reduce((s,d)=>s+(colT[d]||0),0);
+  let ft=`<tr><td class="col-dc" style="background:var(--bg-secondary);font-weight:600;padding:9px 16px;border-top:1px solid var(--border-secondary);">ผลรวมทั้งหมด</td>`;
+  mayD.forEach(d=>ft+=FD(colT[d]||0,'','',false));
+  if(nM>0) ft+=FD(totM,sumBg,sumT,true);
+  junD.forEach(d=>ft+=FD(colT[d]||0,'','',false));
+  if(nJ>0) ft+=FD(totJ,junSumBg,junT,true);
+  ft+=FD(grand,gBg,gT,true)+'</tr>';
+  document.getElementById('tfoot').innerHTML=ft;
+}
+
+function renderDamage(){
+  const{dmgCold,dmgGen,all,rDate}=S.pivot;
+  const hasCd=new Set(),hasGd=new Set();
+  Object.values(dmgCold).forEach(v=>Object.keys(v.days).forEach(d=>hasCd.add(d)));
+  Object.values(dmgGen).forEach(v=>Object.keys(v.days).forEach(d=>hasGd.add(d)));
+  const coldD=all.filter(d=>hasCd.has(d)), genD=all.filter(d=>hasGd.has(d));
+
+  const allDataDates=[...new Set([...coldD,...genD])].sort();
+  const last2Set=new Set(allDataDates.slice(-2));
+  const highlightDates=allDataDates.filter(d=>!last2Set.has(d));
+
+  const allK=new Set([...Object.keys(dmgCold),...Object.keys(dmgGen)]);
+  const rows=[...allK].map(k=>({
+    name:(dmgCold[k]||dmgGen[k]).name,
+    cold:(dmgCold[k]||{days:{}}).days,
+    gen:(dmgGen[k]||{days:{}}).days
+  }));
+  rows.forEach(r=>{
+    r.tC=sumDays(r.cold,coldD);
+    r.tG=sumDays(r.gen,genD);
+    r.total=r.tC+r.tG;
+    r.sumRange=sumDays(r.cold,highlightDates)+sumDays(r.gen,highlightDates);
+  });
+  rows.sort((a,b)=>b.sumRange-a.sumRange);
+
+  const tC=rows.reduce((s,r)=>s+r.tC,0);
+  const tG=rows.reduce((s,r)=>s+r.tG,0);
+  const tAll=tC+tG;
+  const tRange=rows.reduce((s,r)=>s+r.sumRange,0);
+
+  document.getElementById('report-title').innerHTML=
+    `<span class="accent">CLEAR สูญหาย/ขาด</span> : สรุปจำนวนบิลสถานะ CLEAR สูญหาย/ขาด แยกตาม DC ปลายทาง ประเภทบิลและวันที่บิล ข้อมูลเวลา 13:00 น. (${fmtEnFull(rDate)})`;
+
+  renderChips([
+    {l:'DC ทั้งหมด',v:rows.length,u:'แห่ง',c:P.red800,bg:P.red50},
+    {l:'Coldchain',v:tC,u:'บิล',c:P.blue800,bg:P.blue50},
+    {l:'สินค้าทั่วไป',v:tG,u:'บิล',c:P.green800,bg:P.green50},
+    {l:'รวมทั้งหมด',v:tAll,u:'บิล',c:P.red800,bg:P.red50},
+  ]);
+
+  const fmtDs=ds=>ds.length?ds.map(fmtTH).join(', '):'—';
+
+  let rangeColLabel='ผลรวม';
+  if(highlightDates.length>0){
+    const first=fmtDM(highlightDates[0]);
+    const lastD=highlightDates[highlightDates.length-1];
+    const lastMonth=TH_MO[+lastD.slice(5,7)-1];
+    rangeColLabel=`ผลรวม<br>วันที่ ${first}-${fmtDM(lastD)} ${lastMonth}`;
+  }
+
+  document.getElementById('range-summary-text').innerHTML=
+    `<b>CLEAR เสียหาย/ขาด</b> · จากบิลเคลียร์ · เรียงมาก → น้อย ตามคอลัมน์ผลรวมสุดท้าย`;
+  document.getElementById('range-detail').innerHTML=
+    `Coldchain: ${fmtDs(coldD)} · ทั่วไป: ${fmtDs(genD)} ·
+     <span style="color:${P.red800};font-weight:500;">ไฮไลต์: ${fmtDs(highlightDates)}</span>
+     <span style="color:var(--text-secondary);"> (ไม่รวม 2 วันล่าสุด: ${fmtDs([...last2Set])})</span>`;
+  document.getElementById('range-detail').style.display=rangeOpen?'block':'none';
+
+  const nC=coldD.length,nG=genD.length;
+  const thLbl=d=>`${String(+d.slice(8)).padStart(2,'0')}-${TH_MO[+d.slice(5,7)-1]}`;
+
+  let ht=`<tr>
+    ${TH('DC ปลายทาง',1,3,'#1e293b','#f8fafc')}
+    ${TH('Coldchain',Math.max(nC,1)+1,1,P.blue600,'#fff')}
+    ${TH('สินค้าทั่วไป',Math.max(nG,1)+1,1,P.green600,'#fff')}
+    ${TH('ผลรวม<br>ทั้งหมด',1,3,P.gray800,'#f8fafc',true)}
+    ${TH(rangeColLabel,1,3,P.purple600,'#fff',true)}
+  </tr><tr>
+    ${TH('วันที่',Math.max(nC,1),1,P.blue50,P.blue800)}${TH('รวม',1,2,P.blue100,P.blue800)}
+    ${TH('วันที่',Math.max(nG,1),1,P.green50,P.green800)}${TH('รวม',1,2,P.green100,P.green800)}
+  </tr><tr>`;
+
+  coldD.forEach(d=>{
+    const isH=highlightDates.includes(d);
+    ht+=TH(thLbl(d),1,1,isH?P.red100:P.blue50,isH?P.red800:P.blue800);
+  });
+  if(!nC) ht+=TH('—',1,1,P.blue50,P.blue600);
+  genD.forEach(d=>{
+    const isH=highlightDates.includes(d);
+    ht+=TH(thLbl(d),1,1,isH?P.red100:P.green50,isH?P.red800:P.green800);
+  });
+  if(!nG) ht+=TH('—',1,1,P.green50,P.green600);
+  ht+='</tr>';
+  document.getElementById('thead').innerHTML=ht;
+
+  let bt='';
+  rows.forEach(r=>{
+    bt+=`<tr><td class="col-dc">${r.name}</td>`;
+    coldD.forEach(d=>{
+      const isH=highlightDates.includes(d);
+      const v=r.cold[d]||0;
+      bt+=TD(v,isH?P.red100:'',isH?(v?P.red800:'var(--text-secondary)'):'',isH&&v>0);
+    });
+    if(!nC) bt+=TD(0,'','',false);
+    bt+=TD(r.tC,P.blue100,P.blue800,true,'col-sum');
+    genD.forEach(d=>{
+      const isH=highlightDates.includes(d);
+      const v=r.gen[d]||0;
+      bt+=TD(v,isH?P.red100:'',isH?(v?P.red800:'var(--text-secondary)'):'',isH&&v>0);
+    });
+    if(!nG) bt+=TD(0,'','',false);
+    bt+=TD(r.tG,P.green100,P.green800,true,'col-sum');
+    bt+=TD(r.total,P.gray50,P.gray800,true,'col-grand');
+    bt+=TD(r.sumRange,P.purple50,P.purple800,true,'col-grand');
+    bt+='</tr>';
+  });
+  document.getElementById('tbody').innerHTML=bt;
+
+  const cTot={},gTot={};
+  rows.forEach(r=>{coldD.forEach(d=>{cTot[d]=(cTot[d]||0)+(r.cold[d]||0);});genD.forEach(d=>{gTot[d]=(gTot[d]||0)+(r.gen[d]||0);});});
+  let ft=`<tr><td class="col-dc" style="background:var(--bg-secondary);font-weight:600;padding:9px 16px;border-top:1px solid var(--border-secondary);">ผลรวมทั้งหมด</td>`;
+  coldD.forEach(d=>{
+    const isH=highlightDates.includes(d);
+    ft+=`<td style="background:${isH?P.red100:'var(--bg-secondary)'};color:${isH?P.red800:'var(--text-primary)'};font-weight:${isH?600:400};text-align:center;padding:9px 10px;white-space:nowrap;font-size:12.5px;border-top:1px solid var(--border-secondary);">${(cTot[d]||0)?(cTot[d]).toLocaleString():''}</td>`;
+  });
+  if(!nC) ft+=FD(0,'','',false);
+  ft+=FD(tC,P.blue100,P.blue800,true);
+  genD.forEach(d=>{
+    const isH=highlightDates.includes(d);
+    ft+=`<td style="background:${isH?P.red100:'var(--bg-secondary)'};color:${isH?P.red800:'var(--text-primary)'};font-weight:${isH?600:400};text-align:center;padding:9px 10px;white-space:nowrap;font-size:12.5px;border-top:1px solid var(--border-secondary);">${(gTot[d]||0)?(gTot[d]).toLocaleString():''}</td>`;
+  });
+  if(!nG) ft+=FD(0,'','',false);
+  ft+=FD(tG,P.green100,P.green800,true);
+  ft+=FD(tAll,P.gray50,P.gray800,true);
+  ft+=FD(tRange,P.purple50,P.purple800,true);
+  ft+='</tr>';
+  document.getElementById('tfoot').innerHTML=ft;
+
+  S.pivot.dmgHighlightDates=highlightDates;
+  S.pivot.dmgLast2=[...last2Set];
+  S.pivot.dmgRangeLabel=rangeColLabel.replace('<br>',' ');
+}
+
+function dlExcel(){
+  if(!S.pivot) return;
+  const wb=XLSX.utils.book_new();
+  const{pvGen,pvCold,dmgCold,dmgGen,genMay,genJun,coldMay,coldJun,all,rDate}=S.pivot;
+  [['สินค้าทั่วไป',genMay,genJun,pvGen],['Coldchain',coldMay,coldJun,pvCold]].forEach(([name,mayD,junD,pv])=>{
+    const rows=Object.values(pv).map(v=>({name:v.name,days:v.days}));
+    rows.forEach(r=>{r.smMay=sumDays(r.days,mayD);r.smJun=sumDays(r.days,junD);r.total=r.smMay+r.smJun;});
+    rows.sort((a,b)=>b.total-a.total);
+    const f=d=>+d.slice(8);
+    const hdr=['DC ปลายทาง'];
+    mayD.forEach(d=>hdr.push(`May-${f(d)}`));hdr.push('ผลรวม May');
+    junD.forEach(d=>hdr.push(`Jun-${f(d)}`));hdr.push('ผลรวม Jun','รวมทั้งหมด');
+    const data=[hdr];
+    rows.filter(r=>r.total>0).forEach(r=>{
+      const row=[r.name];
+      mayD.forEach(d=>row.push(r.days[d]||0));row.push(r.smMay);
+      junD.forEach(d=>row.push(r.days[d]||0));row.push(r.smJun,r.total);
+      data.push(row);
+    });
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(data),name);
+  });
+
+  const hasCd=new Set(),hasGd=new Set();
+  Object.values(dmgCold).forEach(v=>Object.keys(v.days).forEach(d=>hasCd.add(d)));
+  Object.values(dmgGen).forEach(v=>Object.keys(v.days).forEach(d=>hasGd.add(d)));
+  const cd=all.filter(d=>hasCd.has(d)),gd=all.filter(d=>hasGd.has(d));
+  const allDataDates=[...new Set([...cd,...gd])].sort();
+  const last2Set=new Set(allDataDates.slice(-2));
+  const highlightDates=allDataDates.filter(d=>!last2Set.has(d));
+  const rangeLabel=S.pivot.dmgRangeLabel||'ผลรวม';
+
+  const thL=d=>`${String(+d.slice(8)).padStart(2,'0')}-${TH_MO[+d.slice(5,7)-1]}`;
+  const allK=new Set([...Object.keys(dmgCold),...Object.keys(dmgGen)]);
+  const dmgRows=[...allK].map(k=>({name:(dmgCold[k]||dmgGen[k]).name,cold:(dmgCold[k]||{days:{}}).days,gen:(dmgGen[k]||{days:{}}).days}));
+  dmgRows.forEach(r=>{
+    r.tC=sumDays(r.cold,cd);
+    r.tG=sumDays(r.gen,gd);
+    r.total=r.tC+r.tG;
+    r.sumRange=sumDays(r.cold,highlightDates)+sumDays(r.gen,highlightDates);
+  });
+  dmgRows.sort((a,b)=>b.sumRange-a.sumRange);
+  const dHdr=['DC ปลายทาง'];
+  cd.forEach(d=>dHdr.push(`${thL(d)} Cold`));dHdr.push('รวม Cold');
+  gd.forEach(d=>dHdr.push(`${thL(d)} ทั่วไป`));dHdr.push('รวม ทั่วไป','รวมทั้งหมด',rangeLabel);
+  const dData=[dHdr];
+  dmgRows.forEach(r=>{const row=[r.name];cd.forEach(d=>row.push(r.cold[d]||0));row.push(r.tC);gd.forEach(d=>row.push(r.gen[d]||0));row.push(r.tG,r.total,r.sumRange);dData.push(row);});
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(dData),'CLEAR เสียหาย-ขาด');
+  XLSX.writeFile(wb,`DC_Report_${rDate.toISOString().slice(0,10)}.xlsx`);
+}
+
+function resetApp(){
+  S.pending=null;S.clear=null;S.pivot=null;
+  ['pending','clear'].forEach(t=>{
+    document.getElementById('card-'+t).classList.remove('ok');
+    document.getElementById('st-'+t).textContent='คลิกเพื่ออัปโหลด';
+    document.getElementById('st-'+t).style.color='';
+    document.getElementById('lbl-'+t).textContent=t==='pending'?'บิลคงค้าง':'บิลเคลียร์';
+    document.getElementById('sub-'+t).textContent=t==='pending'?'NIMEX016364.xls':'NIMEX016371.xls';
+    document.getElementById(t==='pending'?'fp':'fc').value='';
+  });
+  document.getElementById('btn-gen').disabled=true; document.getElementById('btn-gen').style.opacity='.4';
+  document.getElementById('debug-summary').style.display='none';
+  document.getElementById('debug-detail').style.display='none';
+  debugOpen=false;
+  document.getElementById('debug-toggle-icon').classList.remove('open');
+  document.getElementById('upload-section').style.display='block';
+  document.getElementById('report-section').style.display='none';
+}
+</script>
+</body>
+</html>
